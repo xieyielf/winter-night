@@ -2,54 +2,45 @@ import * as THREE from 'three'
 import { mulberry32 } from './timeline'
 
 /**
- * A six-armed snow crystal drawn once on a canvas and reused as a sprite.
- * White on black: the shader reads the red channel as intensity.
+ * Soft cinematic winter snow bokeh sprite with a delicate misty ice-star core.
+ * Replaces stiff cartoon six-spoke stickers with realistic optical winter snowfall.
  */
 export function snowCrystalTexture() {
-  const size = 256
+  const size = 128
   const canvas = document.createElement('canvas')
   canvas.width = size
   canvas.height = size
   const ctx = canvas.getContext('2d')!
   ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, size, size)
-  ctx.translate(size / 2, size / 2)
-  ctx.strokeStyle = '#fff'
-  ctx.fillStyle = '#fff'
-  ctx.lineCap = 'round'
-  ctx.shadowColor = 'rgba(255,255,255,0.9)'
-  ctx.shadowBlur = 10
 
-  const arm = size * 0.4
+  const c = size / 2
+
+  // Silky optical bokeh glow halo
+  const outer = ctx.createRadialGradient(c, c, 0, c, c, size * 0.46)
+  outer.addColorStop(0, 'rgba(255,255,255,0.98)')
+  outer.addColorStop(0.28, 'rgba(240,248,255,0.68)')
+  outer.addColorStop(0.62, 'rgba(205,228,255,0.22)')
+  outer.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = outer
+  ctx.beginPath()
+  ctx.arc(c, c, size * 0.46, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Ultra-delicate gossamer 6-point ice shimmer inside the soft bokeh disc
+  ctx.save()
+  ctx.translate(c, c)
+  ctx.strokeStyle = 'rgba(255,255,255,0.42)'
+  ctx.lineCap = 'round'
   for (let i = 0; i < 6; i += 1) {
-    ctx.save()
-    ctx.rotate((i * Math.PI) / 3)
-    ctx.lineWidth = 7
+    ctx.rotate(Math.PI / 3)
+    ctx.lineWidth = 1.6
     ctx.beginPath()
     ctx.moveTo(0, 0)
-    ctx.lineTo(arm, 0)
+    ctx.lineTo(size * 0.28, 0)
     ctx.stroke()
-    for (const [at, length] of [[0.42, 0.3], [0.7, 0.2]] as const) {
-      ctx.lineWidth = 5
-      for (const side of [-1, 1]) {
-        ctx.beginPath()
-        ctx.moveTo(arm * at, 0)
-        ctx.lineTo(arm * at + Math.cos(side * Math.PI / 3) * arm * length, Math.sin(side * Math.PI / 3) * arm * length)
-        ctx.stroke()
-      }
-    }
-    ctx.restore()
   }
-  ctx.beginPath()
-  for (let i = 0; i < 6; i += 1) {
-    const angle = (i * Math.PI) / 3
-    const x = Math.cos(angle) * size * 0.075
-    const y = Math.sin(angle) * size * 0.075
-    if (i === 0) ctx.moveTo(x, y)
-    else ctx.lineTo(x, y)
-  }
-  ctx.closePath()
-  ctx.fill()
+  ctx.restore()
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.NoColorSpace
@@ -443,7 +434,7 @@ export function barkTextures() {
   return { map, bumpMap }
 }
 
-/** Procedural frost & skate-scratch roughness map for the frozen lake surface. */
+/** Seamless tileable procedural frost & hairline-ice roughness map for the frozen lake. */
 export function iceRoughnessTexture() {
   const size = 512
   const canvas = document.createElement('canvas')
@@ -451,44 +442,58 @@ export function iceRoughnessTexture() {
   canvas.height = size
   const ctx = canvas.getContext('2d')!
 
-  ctx.fillStyle = '#a8a8a8'
+  ctx.fillStyle = '#9c9c9c'
   ctx.fillRect(0, 0, size, size)
 
   const random = mulberry32(0x1ce500)
-  for (let i = 0; i < 95; i += 1) {
+  // Toroidal 3x3 wrap so repeating tiles never show hard grid seams
+  for (let i = 0; i < 110; i += 1) {
     const x = random() * size
     const y = random() * size
-    const r = 18 + random() * 64
-    const shade = Math.floor(110 + random() * 115)
-    const grad = ctx.createRadialGradient(x, y, 0, x, y, r)
-    grad.addColorStop(0, `rgba(${shade}, ${shade}, ${shade}, 0.24)`)
-    grad.addColorStop(1, `rgba(${shade}, ${shade}, ${shade}, 0)`)
-    ctx.fillStyle = grad
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-    ctx.fill()
+    const r = 24 + random() * 68
+    const shade = Math.floor(118 + random() * 88)
+    for (let ox = -1; ox <= 1; ox += 1) {
+      for (let oy = -1; oy <= 1; oy += 1) {
+        const cx = x + ox * size
+        const cy = y + oy * size
+        if (cx + r < 0 || cx - r > size || cy + r < 0 || cy - r > size) continue
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+        grad.addColorStop(0, `rgba(${shade}, ${shade}, ${shade}, 0.16)`)
+        grad.addColorStop(1, `rgba(${shade}, ${shade}, ${shade}, 0)`)
+        ctx.fillStyle = grad
+        ctx.beginPath()
+        ctx.arc(cx, cy, r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
   }
 
   ctx.lineCap = 'round'
-  for (let i = 0; i < 160; i += 1) {
+  for (let i = 0; i < 140; i += 1) {
     const x = random() * size
     const y = random() * size
-    const angle = (random() - 0.5) * 0.55
-    const len = 14 + random() * 70
-    const shade = random() > 0.5 ? 220 : 95
-    ctx.strokeStyle = `rgba(${shade}, ${shade}, ${shade}, ${0.08 + random() * 0.12})`
-    ctx.lineWidth = 0.6 + random() * 1.4
-    ctx.beginPath()
-    ctx.moveTo(x, y)
-    ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len)
-    ctx.stroke()
+    const angle = random() * Math.PI * 2
+    const len = 18 + random() * 64
+    const shade = random() > 0.5 ? 205 : 108
+    const dx = Math.cos(angle) * len
+    const dy = Math.sin(angle) * len
+    ctx.strokeStyle = `rgba(${shade}, ${shade}, ${shade}, ${0.045 + random() * 0.06})`
+    ctx.lineWidth = 0.6 + random() * 1.1
+    for (let ox = -1; ox <= 1; ox += 1) {
+      for (let oy = -1; oy <= 1; oy += 1) {
+        ctx.beginPath()
+        ctx.moveTo(x + ox * size, y + oy * size)
+        ctx.lineTo(x + ox * size + dx, y + oy * size + dy)
+        ctx.stroke()
+      }
+    }
   }
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.NoColorSpace
   texture.wrapS = THREE.RepeatWrapping
   texture.wrapT = THREE.RepeatWrapping
-  texture.repeat.set(5, 5)
+  texture.repeat.set(4, 4)
   return texture
 }
 

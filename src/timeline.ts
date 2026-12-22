@@ -9,60 +9,60 @@ export const SCAN_TOP_Y = TREE_HEIGHT + 1.05
 export const SCAN_BOTTOM_Y = -0.35
 
 /**
- * Unified 4-phase clock for the V3 hand-drawn reveal -> golden arcs ->
- * top-down 2D-to-3D transformation scan -> realistic fir hero finale (~9.5s).
+ * Unified 4-phase clock for the hand-drawn reveal -> golden arcs ->
+ * top-down 2D-to-3D transformation scan -> realistic fir hero finale (~15.5s, unhurried cinema pacing).
  */
 export const TIMELINE = {
-  snowStart: 0.3,
-  snowDuration: 4.2,
-  auroraStart: 0.4,
-  auroraDuration: 3.2,
+  snowStart: 0.4,
+  snowDuration: 6.8,
+  auroraStart: 0.5,
+  auroraDuration: 5.4,
 
-  // 0.00s - 0.85s: top yellow star & rays draw in against starry sky
-  starDrawStart: 0.0,
-  starDrawDuration: 0.85,
-  // 0.75s - 2.65s: sage-green & cobalt-blue oil canopy + trunk draw top-down
-  canopyDrawStart: 0.75,
-  canopyDrawDuration: 1.9,
-  // 2.40s - 3.55s: coral/vermilion/lemon ornaments pop in + greeting appears
-  ornamentDrawStart: 2.4,
-  ornamentDrawDuration: 1.15,
+  // 0.55s - 2.15s: top yellow star & rays draw in against starry sky
+  starDrawStart: 0.55,
+  starDrawDuration: 1.6,
+  // 1.95s - 5.25s: sage-green & cobalt-blue oil canopy + trunk draw top-down
+  canopyDrawStart: 1.95,
+  canopyDrawDuration: 3.3,
+  // 4.85s - 6.85s: coral/vermilion/lemon ornaments pop in + greeting appears
+  ornamentDrawStart: 4.85,
+  ornamentDrawDuration: 2.0,
 
-  // 3.55s - 4.65s: three golden meteor arcs swoop toward apex star & burst
-  arcChargeStart: 3.55,
-  arcChargeDuration: 1.1,
+  // 6.85s - 8.75s: three golden meteor arcs swoop toward apex star & burst
+  arcChargeStart: 6.85,
+  arcChargeDuration: 1.9,
 
-  // 4.65s - 6.75s: gold-white wave sweeps top-to-bottom transforming 2D -> 3D
-  transformScanStart: 4.65,
-  transformScanDuration: 2.1,
+  // 8.75s - 12.35s: gold-white wave sweeps top-to-bottom transforming 2D -> 3D
+  transformScanStart: 8.75,
+  transformScanDuration: 3.6,
 
-  // 4.60s - 5.20s: 3D faceted 24K topper star ignites as arcs strike apex
-  starStart: 4.6,
-  starDuration: 0.6,
+  // 8.65s - 9.75s: 3D golden particle heart topper ignites as arcs strike apex
+  starStart: 8.65,
+  starDuration: 1.1,
 
-  // 6.75s - 8.80s: full realistic 3D tree hero reveal, fireworks & keepsake card
-  heroRevealStart: 6.75,
-  heroRevealDuration: 2.05,
-  fireworkStart: 6.95,
-  keepsakeStart: 7.35,
-  keepsakeDuration: 1.25,
+  // 12.35s - 15.55s: full realistic 3D tree hero reveal, fireworks & diegetic keepsake anchors
+  heroRevealStart: 12.35,
+  heroRevealDuration: 3.2,
+  fireworkStart: 12.65,
+  keepsakeStart: 13.1,
+  keepsakeDuration: 1.9,
 
-  // Greeting fades in with 2D ornaments, then surges to 24K embossed gold as wave lands
-  greetingStart: 2.55,
-  greetingDuration: 1.0,
-  greetingGoldStart: 6.15,
-  greetingGoldDuration: 0.85,
+  // Greeting fades in with 2D ornaments, then surges to embossed champagne gold as wave lands
+  greetingStart: 5.1,
+  greetingDuration: 1.65,
+  greetingGoldStart: 11.45,
+  greetingGoldDuration: 1.5,
 
-  // Camera phases
-  cameraHoldEnd: 3.6,
-  cameraOrbitStart: 3.6,
-  cameraOrbitDuration: 3.2,
-  cameraSettleStart: 6.8,
-  cameraSettleDuration: 2.2,
+  // Camera phases (~15.55s graceful cinematic settle)
+  cameraHoldEnd: 6.9,
+  cameraOrbitStart: 6.9,
+  cameraOrbitDuration: 5.45,
+  cameraSettleStart: 12.35,
+  cameraSettleDuration: 3.2,
 } as const
 
 /** Time used when the visitor prefers reduced motion: full 3D realistic tree settled. */
-export const STILL_TIME = 14
+export const STILL_TIME = 24
 
 export const smooth = (value: number) => {
   const t = THREE.MathUtils.clamp(value, 0, 1)

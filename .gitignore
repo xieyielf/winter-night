@@ -29,3 +29,10 @@ dist-ssr
 OPTIMIZATION_PLAN.md
 docs/reference/
 
+# Local copyrighted audio tracks (user places EXO First Snow locally)
+public/audio/*.mp3
+public/audio/*.m4a
+public/audio/*.wav
+public/audio/*.flac
+public/audio/*.ogg
+

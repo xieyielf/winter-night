@@ -141,3 +141,224 @@
     transform: translateY(0) scale(1);
   }
 }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.whisper-hint,
+.ephemeral-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 12;
+  margin: 0;
+  max-width: 90vw;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 999px;
+  pointer-events: none;
+  text-align: center;
+  font-family: 'Cormorant Garamond', 'LXGW WenKai TC', 'PingFang SC', serif;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: rgba(252, 238, 200, 0.88);
+  border: 1px solid rgba(244, 208, 120, 0.24);
+  background: rgba(7, 13, 27, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-shadow: 0 0 14px rgba(255, 224, 148, 0.45);
+  animation: modal-fade-in 0.6s ease-out;
+}
+
+.ephemeral-toast {
+  color: #fff3d2;
+  border-color: rgba(246, 212, 128, 0.42);
+  background: rgba(10, 18, 34, 0.72);
+}
+
+.audio-drop-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: rgba(4, 10, 22, 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: modal-fade-in 0.2s ease-out;
+}
+
+.audio-drop-veil__inner {
+  padding: 26px 36px;
+  border-radius: 18px;
+  border: 1px dashed rgba(250, 216, 130, 0.72);
+  background: rgba(12, 22, 40, 0.78);
+  color: #fae8ba;
+  font-family: 'LXGW WenKai TC', 'PingFang SC', serif;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0 42px rgba(255, 216, 120, 0.24);
+}
+
+.wish-modal__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: min(440px, 90vw);
+  padding: 26px 24px 22px;
+  border-radius: 18px;
+  border: 1px solid rgba(244, 208, 120, 0.36);
+  background: linear-gradient(160deg, rgba(16, 26, 44, 0.92), rgba(7, 13, 25, 0.96));
+  box-shadow:
+    0 24px 72px rgba(0, 0, 0, 0.68),
+    0 0 40px rgba(255, 198, 102, 0.16);
+  animation: modal-scale-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wish-modal__card--read {
+  align-items: center;
+  text-align: center;
+  padding: 30px 28px 24px;
+}
+
+.wish-modal__title {
+  margin: 0 0 4px;
+  font-family: 'Ma Shan Zheng', 'LXGW WenKai TC', serif;
+  font-weight: 400;
+  font-size: 26px;
+  letter-spacing: 0.08em;
+  color: #fae8ba;
+  text-shadow: 0 0 18px rgba(255, 214, 120, 0.45);
+}
+
+.wish-modal__subtitle {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: rgba(202, 218, 242, 0.68);
+}
+
+.wish-modal__input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 208, 120, 0.32);
+  background: rgba(5, 10, 22, 0.72);
+  color: #fff7e6;
+  font-family: 'LXGW WenKai TC', 'PingFang SC', sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.wish-modal__input:focus {
+  border-color: rgba(252, 218, 136, 0.72);
+  box-shadow: 0 0 0 3px rgba(255, 212, 118, 0.14);
+}
+
+.wish-modal__presets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+
+.wish-modal__chip {
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 208, 120, 0.2);
+  background: rgba(255, 224, 148, 0.06);
+  color: rgba(248, 232, 194, 0.85);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.wish-modal__chip:hover {
+  background: rgba(255, 224, 148, 0.15);
+  border-color: rgba(244, 208, 120, 0.48);
+}
+
+.wish-modal__launch {
+  padding: 11px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(252, 222, 148, 0.65);
+  background: linear-gradient(135deg, rgba(245, 198, 92, 0.32), rgba(212, 142, 46, 0.34));
+  color: #fff6dc;
+  font-family: 'LXGW WenKai TC', 'PingFang SC', serif;
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.wish-modal__launch:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(255, 198, 92, 0.28);
+}
+
+.wish-modal__badge {
+  margin: 0 0 12px;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: rgba(245, 212, 134, 0.76);
+}
+
+.wish-modal__quote {
+  margin: 0 0 18px;
+  font-family: 'Ma Shan Zheng', 'LXGW WenKai TC', serif;
+  font-size: 24px;
+  line-height: 1.5;
+  color: #fff4d6;
+  text-shadow: 0 0 22px rgba(255, 212, 120, 0.5);
+}
+
+.reset-view-btn {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 208, 120, 0.28);
+  background: rgba(8, 15, 30, 0.52);
+  color: rgba(250, 232, 186, 0.88);
+  font-family: 'LXGW WenKai TC', 'PingFang SC', serif;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  opacity: 0.56;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: opacity 0.25s ease, transform 0.22s ease, border-color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
+  animation: modal-fade-in 0.6s ease-out;
+}
+
+.reset-view-btn:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+  border-color: rgba(252, 220, 140, 0.68);
+  background: rgba(14, 24, 44, 0.78);
+  box-shadow: 0 6px 22px rgba(255, 214, 120, 0.22);
+}
+
+.reset-view-btn:active {
+  transform: translateY(0) scale(0.96);
+}

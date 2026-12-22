@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
+import { soundEngine } from '../audio/soundEngine'
+import { interactionBus } from '../interaction/interactionBus'
 import {
   SCAN_TOP_Y,
   STILL_TIME,
@@ -17,6 +19,17 @@ type ScanUniforms = {
   uScanY: { value: number }
   uScanActive: { value: number }
   uScanBand: { value: number }
+}
+
+type InteractionUniforms = {
+  uPointerPos: { value: THREE.Vector3 }
+  uPointerStrength: { value: number }
+  uPulseOrigin: { value: THREE.Vector3 }
+  uPulseRadius: { value: number }
+  uPulseStrength: { value: number }
+  uScatter: { value: number }
+  uBeat: { value: number }
+  uRibbonSurge: { value: number }
 }
 
 /** Particle budgets matching docs/reference/tree.mp4 (00:07-00:19) */
@@ -37,7 +50,7 @@ const HEART_CENTER_Y = TREE_HEIGHT + 0.54
  * Graceful ~1.55 : 1 evergreen fir silhouette (height 8.9 -> base diameter ~5.74, R_max ~2.87).
  * Softly flared plush bottom skirt tapering smoothly into an airy spire.
  */
-function firBoughRadius(tierT: number): number {
+export function firBoughRadius(tierT: number): number {
   const u = Math.max(0, 1 - tierT)
   const mainTaper = Math.pow(u, 1.07) * 2.48
   const skirtFlare = Math.pow(u, 2.75) * 0.31
@@ -262,10 +275,12 @@ function EvergreenFirVolumeLayer({
   skeleton,
   reducedMotion,
   scanUniforms,
+  interactionUniforms,
 }: {
   skeleton: TierDef[]
   reducedMotion: boolean
   scanUniforms: ScanUniforms
+  interactionUniforms: InteractionUniforms
 }) {
   const geometry = useMemo(() => {
     const positions = new Float32Array(CANOPY_VOLUME_COUNT * 3)
@@ -373,12 +388,26 @@ function EvergreenFirVolumeLayer({
       uScanY: scanUniforms.uScanY,
       uScanActive: scanUniforms.uScanActive,
       uScanBand: scanUniforms.uScanBand,
+      uPointerPos: interactionUniforms.uPointerPos,
+      uPointerStrength: interactionUniforms.uPointerStrength,
+      uPulseOrigin: interactionUniforms.uPulseOrigin,
+      uPulseRadius: interactionUniforms.uPulseRadius,
+      uPulseStrength: interactionUniforms.uPulseStrength,
+      uScatter: interactionUniforms.uScatter,
+      uBeat: interactionUniforms.uBeat,
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform float uScale;
       uniform float uScanY;
       uniform float uScanActive;
+      uniform vec3 uPointerPos;
+      uniform float uPointerStrength;
+      uniform vec3 uPulseOrigin;
+      uniform float uPulseRadius;
+      uniform float uPulseStrength;
+      uniform float uScatter;
+      uniform float uBeat;
 
       attribute vec3 aNormal;
       attribute vec3 aColor;
@@ -404,6 +433,41 @@ function EvergreenFirVolumeLayer({
         p.x += sin(uTime * 0.45 + aPhase * 1.4 + p.y * 0.36) * sway;
         p.z += cos(uTime * 0.38 + aPhase * 1.1 + p.y * 0.36) * sway;
 
+        // Interactive pointer ripple push on fir needles
+        float hoverGlow = 0.0;
+        if (uPointerStrength > 0.002) {
+          vec3 dPtr = p - uPointerPos;
+          float dLen = length(dPtr);
+          float push = exp(-dLen * dLen * 1.25) * uPointerStrength;
+          vec3 pushDir = dPtr / max(dLen, 0.0001);
+          p += pushDir * push * (0.20 + aRadial * 0.24);
+          hoverGlow = push;
+        }
+
+        // Expanding golden click shockwave ripple
+        float pulseGlow = 0.0;
+        if (uPulseStrength > 0.002) {
+          float pDist = length(p - uPulseOrigin);
+          float ringDelta = pDist - uPulseRadius;
+          float ring = exp(-ringDelta * ringDelta * 3.8) * uPulseStrength;
+          vec3 pDir = (p - uPulseOrigin) / max(pDist, 0.0001);
+          p += pDir * ring * 0.14;
+          pulseGlow = ring;
+        }
+
+        // Galaxy vortex scatter on long-press
+        if (uScatter > 0.001) {
+          float s = uScatter * uScatter * (3.0 - 2.0 * uScatter);
+          float swirlAng = s * (2.9 + aRadial * 2.3) + aPhase * 0.25 * s;
+          float cs = cos(swirlAng);
+          float sn = sin(swirlAng);
+          vec2 xz = vec2(p.x * cs - p.z * sn, p.x * sn + p.z * cs);
+          float expand = 1.0 + s * (1.35 + aRadial * 1.55);
+          p.x = xz.x * expand + cos(aPhase * 3.7) * s * 1.55;
+          p.z = xz.y * expand + sin(aPhase * 4.1) * s * 1.55;
+          p.y += (sin(aPhase * 2.9 + uTime * 0.55) * 2.1 + (aRadial - 0.35) * 1.8) * s;
+        }
+
         vec4 worldPos = modelMatrix * vec4(p, 1.0);
         vWorldY = worldPos.y;
 
@@ -417,10 +481,10 @@ function EvergreenFirVolumeLayer({
 
         vec4 mvPosition = viewMatrix * worldPos;
         float distScale = uScale / max(1.5, -mvPosition.z);
-        gl_PointSize = clamp(aSize * distScale, 1.1, 16.0);
+        gl_PointSize = clamp(aSize * distScale * (1.0 + hoverGlow * 0.14 + pulseGlow * 0.22), 1.1, 17.5);
         gl_Position = projectionMatrix * mvPosition;
 
-        // Soft top-front moonlight key + gentle blush fill + feathery rim light
+        // Soft top-front moonlight key + gentle fill + feathery rim light
         vec3 keyDir = normalize(vec3(-0.34, 0.76, 0.55));
         vec3 fillDir = normalize(vec3(0.55, 0.28, 0.75));
         float keyDiff = max(dot(aNormal, keyDir), 0.0);
@@ -435,24 +499,28 @@ function EvergreenFirVolumeLayer({
         vec3 col = aColor * lit;
 
         // Subtle warm interior candlelight glow + cool moonlight emerald-frost rim
-        float innerWarmth = (1.0 - aRadial * 0.72) * (0.55 + 0.45 * sin(clamp(p.y / 8.9, 0.0, 1.0) * PI));
-        col += vec3(0.96, 0.70, 0.28) * innerWarmth * 0.09;
+        float innerWarmth = (1.0 - aRadial * 0.72) * (0.55 + 0.45 * sin(clamp(position.y / 8.9, 0.0, 1.0) * PI));
+        col += vec3(0.96, 0.70, 0.28) * innerWarmth * (0.09 + uBeat * 0.07);
         col += vec3(0.52, 0.85, 0.72) * rim * aRadial * 0.16;
         col = mix(col, vec3(0.94, 0.98, 1.0) * (0.64 + 0.36 * keyDiff), aFrost * 0.45);
 
         // Warm champagne-gold global-illumination bounce onto pine boughs hugging the spiral ribbon
-        float rt = clamp((p.y - RIBBON_Y_START) / RIBBON_Y_SPAN, 0.0, 1.0);
-        float pAng = atan(p.z, p.x);
+        float rt = clamp((position.y - RIBBON_Y_START) / RIBBON_Y_SPAN, 0.0, 1.0);
+        float pAng = atan(position.z, position.x);
         float spiralAng = RIBBON_OFFSET - rt * 2.0 * PI * RIBBON_TURNS;
         float dAng = abs(atan(sin(pAng - spiralAng), cos(pAng - spiralAng)));
         float pitch = RIBBON_Y_SPAN / RIBBON_TURNS;
         float dRibbonY = (dAng / (2.0 * PI)) * pitch;
         float ribbonBounce = exp(-dRibbonY * dRibbonY * 4.2) * smoothstep(0.45, 0.96, aRadial);
-        col += vec3(1.0, 0.78, 0.32) * ribbonBounce * 0.24;
+        col += vec3(1.0, 0.78, 0.32) * ribbonBounce * (0.24 + uBeat * 0.16);
 
-        float breath = 0.94 + 0.06 * sin(uTime * 0.88 + p.y * 0.32 + aPhase * 0.25);
+        // Interactive hover & click wave illumination + galaxy shimmer
+        col += vec3(1.0, 0.86, 0.48) * (hoverGlow * 0.36 + pulseGlow * 0.78);
+        col += vec3(0.86, 0.94, 1.0) * uScatter * 0.22;
+
+        float breath = 0.94 + 0.06 * sin(uTime * 0.88 + position.y * 0.32 + aPhase * 0.25) + uBeat * 0.05;
         vColor = col * breath;
-        vOpacity = mix(0.94, 0.80, aRadial);
+        vOpacity = mix(0.94, 0.80, aRadial) * (1.0 - uScatter * 0.14);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -490,7 +558,7 @@ function EvergreenFirVolumeLayer({
     depthTest: true,
     blending: THREE.NormalBlending,
     toneMapped: true,
-  }), [scanUniforms])
+  }), [scanUniforms, interactionUniforms])
 
   useEffect(() => () => {
     geometry.dispose()
@@ -514,10 +582,12 @@ function EvergreenFirFrostLayer({
   skeleton,
   reducedMotion,
   scanUniforms,
+  interactionUniforms,
 }: {
   skeleton: TierDef[]
   reducedMotion: boolean
   scanUniforms: ScanUniforms
+  interactionUniforms: InteractionUniforms
 }) {
   const geometry = useMemo(() => {
     const positions = new Float32Array(CANOPY_FROST_COUNT * 3)
@@ -618,12 +688,26 @@ function EvergreenFirFrostLayer({
       uScanY: scanUniforms.uScanY,
       uScanActive: scanUniforms.uScanActive,
       uScanBand: scanUniforms.uScanBand,
+      uPointerPos: interactionUniforms.uPointerPos,
+      uPointerStrength: interactionUniforms.uPointerStrength,
+      uPulseOrigin: interactionUniforms.uPulseOrigin,
+      uPulseRadius: interactionUniforms.uPulseRadius,
+      uPulseStrength: interactionUniforms.uPulseStrength,
+      uScatter: interactionUniforms.uScatter,
+      uBeat: interactionUniforms.uBeat,
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform float uScale;
       uniform float uScanY;
       uniform float uScanActive;
+      uniform vec3 uPointerPos;
+      uniform float uPointerStrength;
+      uniform vec3 uPulseOrigin;
+      uniform float uPulseRadius;
+      uniform float uPulseStrength;
+      uniform float uScatter;
+      uniform float uBeat;
 
       attribute vec3 aColor;
       attribute float aSize;
@@ -643,6 +727,38 @@ function EvergreenFirFrostLayer({
         p.x += sin(uTime * 0.45 + aPhase * 1.4 + p.y * 0.36) * sway;
         p.z += cos(uTime * 0.38 + aPhase * 1.1 + p.y * 0.36) * sway;
 
+        float hoverBoost = 0.0;
+        if (uPointerStrength > 0.002) {
+          vec3 dPtr = p - uPointerPos;
+          float dLen = length(dPtr);
+          float push = exp(-dLen * dLen * 1.25) * uPointerStrength;
+          vec3 pushDir = dPtr / max(dLen, 0.0001);
+          p += pushDir * push * (0.24 + aRadial * 0.28);
+          hoverBoost = push;
+        }
+
+        float pulseBoost = 0.0;
+        if (uPulseStrength > 0.002) {
+          float pDist = length(p - uPulseOrigin);
+          float ringDelta = pDist - uPulseRadius;
+          float ring = exp(-ringDelta * ringDelta * 3.6) * uPulseStrength;
+          vec3 pDir = (p - uPulseOrigin) / max(pDist, 0.0001);
+          p += pDir * ring * 0.18;
+          pulseBoost = ring;
+        }
+
+        if (uScatter > 0.001) {
+          float s = uScatter * uScatter * (3.0 - 2.0 * uScatter);
+          float swirlAng = s * (2.9 + aRadial * 2.3) + aPhase * 0.25 * s;
+          float cs = cos(swirlAng);
+          float sn = sin(swirlAng);
+          vec2 xz = vec2(p.x * cs - p.z * sn, p.x * sn + p.z * cs);
+          float expand = 1.0 + s * (1.35 + aRadial * 1.55);
+          p.x = xz.x * expand + cos(aPhase * 3.7) * s * 1.65;
+          p.z = xz.y * expand + sin(aPhase * 4.1) * s * 1.65;
+          p.y += (sin(aPhase * 2.9 + uTime * 0.55) * 2.2 + (aRadial - 0.35) * 1.85) * s;
+        }
+
         vec4 worldPos = modelMatrix * vec4(p, 1.0);
         vWorldY = worldPos.y;
 
@@ -656,20 +772,23 @@ function EvergreenFirFrostLayer({
         }
 
         vec4 mvPosition = viewMatrix * worldPos;
-        float breath = 0.90 + 0.10 * sin(uTime * 0.88 + p.y * 0.34 + aPhase * 0.3);
+        float breath = 0.90 + 0.10 * sin(uTime * 0.88 + position.y * 0.34 + aPhase * 0.3);
 
         float twinkleWave = 0.5 + 0.5 * sin(uTime * (2.1 + aSparkle * 1.8) + aPhase * 2.3);
+        float beatAmp = aSparkle > 0.25 ? (1.0 + uBeat * 0.62) : (1.0 + uBeat * 0.18);
         float twinkle = aSparkle > 0.25
-          ? (0.20 + 0.80 * pow(twinkleWave, 2.6))
-          : (0.78 + 0.22 * twinkleWave);
+          ? (0.20 + 0.80 * pow(twinkleWave, 2.6)) * beatAmp
+          : (0.78 + 0.22 * twinkleWave) * beatAmp;
 
         float distScale = uScale / max(1.5, -mvPosition.z);
-        float sizeBoost = aSparkle > 0.75 ? (0.78 + 0.38 * twinkle) : 1.0;
-        gl_PointSize = clamp(aSize * distScale * sizeBoost, 1.0, 22.0);
+        float sizeBoost = (aSparkle > 0.75 ? (0.78 + 0.38 * twinkle) : 1.0)
+          * (1.0 + hoverBoost * 0.28 + pulseBoost * 0.42 + uBeat * aSparkle * 0.22);
+        gl_PointSize = clamp(aSize * distScale * sizeBoost, 1.0, 26.0);
         gl_Position = projectionMatrix * mvPosition;
 
-        vColor = aColor;
-        vAlpha = aWeight * breath * twinkle;
+        vec3 tint = mix(aColor, vec3(1.0, 0.90, 0.58), clamp(hoverBoost * 0.65 + pulseBoost * 0.85, 0.0, 0.88));
+        vColor = tint * (1.0 + hoverBoost * 0.45 + pulseBoost * 0.95 + uScatter * 0.32);
+        vAlpha = aWeight * breath * twinkle * (1.0 + hoverBoost * 0.55 + pulseBoost * 0.85);
         vSparkle = aSparkle;
       }
     `,
@@ -730,7 +849,7 @@ function EvergreenFirFrostLayer({
     depthTest: true,
     blending: THREE.AdditiveBlending,
     toneMapped: false,
-  }), [scanUniforms])
+  }), [scanUniforms, interactionUniforms])
 
   useEffect(() => () => {
     geometry.dispose()
@@ -754,9 +873,11 @@ function EvergreenFirFrostLayer({
 function GoldenSpiralRibbon({
   reducedMotion,
   scanUniforms,
+  interactionUniforms,
 }: {
   reducedMotion: boolean
   scanUniforms: ScanUniforms
+  interactionUniforms: InteractionUniforms
 }) {
   const geometry = useMemo(() => {
     const positions = new Float32Array(RIBBON_COUNT * 3)
@@ -873,12 +994,18 @@ function GoldenSpiralRibbon({
       uScanY: scanUniforms.uScanY,
       uScanActive: scanUniforms.uScanActive,
       uScanBand: scanUniforms.uScanBand,
+      uScatter: interactionUniforms.uScatter,
+      uBeat: interactionUniforms.uBeat,
+      uRibbonSurge: interactionUniforms.uRibbonSurge,
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform float uScale;
       uniform float uScanY;
       uniform float uScanActive;
+      uniform float uScatter;
+      uniform float uBeat;
+      uniform float uRibbonSurge;
 
       attribute vec3 aTangent;
       attribute vec3 aColor;
@@ -896,12 +1023,25 @@ function GoldenSpiralRibbon({
       void main() {
         vec3 p = position;
 
-        float streamWave = sin(aProgress * 18.0 - uTime * 1.9 + aPhase * 0.4);
+        float flowSpeed = 1.9 + uRibbonSurge * 2.6 + uBeat * 0.9;
+        float streamWave = sin(aProgress * 18.0 - uTime * flowSpeed + aPhase * 0.4);
         float tangSlide = aRole > 0.75
-          ? (fract(uTime * 0.14 + aPhase * 0.159) - 0.5) * 0.24
+          ? (fract(uTime * (0.14 + uRibbonSurge * 0.18) + aPhase * 0.159) - 0.5) * 0.24
           : sin(uTime * 1.3 + aPhase) * 0.025;
         p += aTangent * tangSlide;
         p.y += streamWave * (aRole > 0.75 ? 0.045 : 0.018);
+
+        if (uScatter > 0.001) {
+          float s = uScatter * uScatter * (3.0 - 2.0 * uScatter);
+          float swirlAng = s * 4.4 + aProgress * 1.6 * s;
+          float cs = cos(swirlAng);
+          float sn = sin(swirlAng);
+          vec2 xz = vec2(p.x * cs - p.z * sn, p.x * sn + p.z * cs);
+          float expand = 1.0 + s * 2.25;
+          p.x = xz.x * expand;
+          p.z = xz.y * expand;
+          p.y += sin(aProgress * 6.28318 + aPhase) * s * 1.9;
+        }
 
         vec4 worldPos = modelMatrix * vec4(p, 1.0);
         vWorldY = worldPos.y;
@@ -915,7 +1055,7 @@ function GoldenSpiralRibbon({
           return;
         }
 
-        float surge = 0.78 + 0.22 * sin(aProgress * 16.0 - uTime * 2.4 + aPhase * 0.25);
+        float surge = 0.78 + 0.22 * sin(aProgress * 16.0 - uTime * (2.4 + uRibbonSurge * 2.2) + aPhase * 0.25);
         float wakeTwinkle = aRole > 0.75
           ? (0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * 3.1 + aPhase * 2.1), 2.0))
           : 1.0;
@@ -924,11 +1064,11 @@ function GoldenSpiralRibbon({
 
         vec4 mvPosition = viewMatrix * worldPos;
         float distScale = uScale / max(1.5, -mvPosition.z);
-        gl_PointSize = clamp(aSize * distScale, 1.1, 22.0);
+        gl_PointSize = clamp(aSize * distScale * (1.0 + uBeat * 0.22 + uRibbonSurge * 0.28), 1.1, 25.0);
         gl_Position = projectionMatrix * mvPosition;
 
-        vColor = aColor;
-        vAlpha = aWeight * surge * wakeTwinkle * endFade;
+        vColor = aColor * (1.0 + uBeat * 0.24 + uRibbonSurge * 0.38);
+        vAlpha = aWeight * surge * wakeTwinkle * endFade * (1.0 + uBeat * 0.30 + uRibbonSurge * 0.45);
         vRole = aRole;
       }
     `,
@@ -983,7 +1123,7 @@ function GoldenSpiralRibbon({
     depthTest: true,
     blending: THREE.AdditiveBlending,
     toneMapped: false,
-  }), [scanUniforms])
+  }), [scanUniforms, interactionUniforms])
 
   useEffect(() => () => {
     geometry.dispose()
@@ -1169,11 +1309,12 @@ function FloatingStardustAndAuraLights({
     material.uniforms.uScale.value = gl.getPixelRatio() * (size.height / 800) * 185
 
     const breath = reducedMotion ? 1 : 0.93 + 0.07 * Math.sin(time * 0.9)
+    const musicBoost = 1 + interactionBus.audioBass * 0.45 + interactionBus.pulseStrength * 0.55
     const levelOn = (alt: number) => (active ? smooth((alt - scanY + 0.45) / 0.95) : 1)
 
-    if (light0.current) light0.current.intensity = 2.2 * levelOn(2.0) * breath
-    if (light1.current) light1.current.intensity = 1.85 * levelOn(4.6) * breath
-    if (light2.current) light2.current.intensity = 1.45 * levelOn(7.0) * breath
+    if (light0.current) light0.current.intensity = 2.2 * levelOn(2.0) * breath * musicBoost
+    if (light1.current) light1.current.intensity = 1.85 * levelOn(4.6) * breath * musicBoost
+    if (light2.current) light2.current.intensity = 1.45 * levelOn(7.0) * breath * musicBoost
   })
 
   return (
@@ -1192,6 +1333,103 @@ function FloatingStardustAndAuraLights({
  * with a bright crisp pink-white contour rim and airy translucent sparkling rose interior.
  * Blooms at TIMELINE.starStart as the golden meteor arcs converge, and integrates scanUniforms.
  */
+function HeartPulseRing() {
+  const ringRef = useRef<THREE.Points>(null)
+  const progressRef = useRef(1.5)
+  const lastPulseRef = useRef(0)
+
+  const geometry = useMemo(() => {
+    const count = 160
+    const positions = new Float32Array(count * 3)
+    const phases = new Float32Array(count)
+    for (let i = 0; i < count; i += 1) {
+      const u = (i / count) * Math.PI * 2
+      const sinU = Math.sin(u)
+      const hx = 16 * sinU * sinU * sinU
+      const hy = 13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u)
+      const i3 = i * 3
+      positions[i3] = (hx / 16) * 0.56
+      positions[i3 + 1] = ((hy + 2.52) / 16) * 0.56
+      positions[i3 + 2] = 0
+      phases[i] = u
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1))
+    return geo
+  }, [])
+
+  const material = useMemo(() => new THREE.ShaderMaterial({
+    uniforms: {
+      uProgress: { value: 1.5 },
+      uScale: { value: 185 },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uProgress;
+      uniform float uScale;
+      attribute float aPhase;
+      varying float vAlpha;
+      void main() {
+        if (uProgress >= 1.0) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vAlpha = 0.0;
+          return;
+        }
+        float ease = 1.0 - pow(max(0.0, 1.0 - uProgress), 2.4);
+        vec3 p = position * (1.0 + ease * 3.8);
+        p.z += sin(aPhase * 3.0 + uProgress * 6.0) * 0.14 * ease;
+        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+        float distScale = uScale / max(1.5, -mvPosition.z);
+        float fade = (1.0 - uProgress) * smoothstep(0.0, 0.08, uProgress);
+        gl_PointSize = clamp((0.36 + 0.18 * fade) * distScale, 1.0, 22.0);
+        gl_Position = projectionMatrix * mvPosition;
+        vAlpha = fade;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vAlpha;
+      void main() {
+        if (vAlpha < 0.01) discard;
+        float r = length(gl_PointCoord - vec2(0.5));
+        if (r > 0.5) discard;
+        float core = exp(-r * r * 22.0);
+        float halo = exp(-r * r * 6.0) * 0.5;
+        float alpha = (core + halo) * (1.0 - smoothstep(0.36, 0.5, r)) * vAlpha;
+        vec3 col = mix(vec3(1.0, 0.80, 0.36), vec3(1.0, 0.99, 0.92), core) * 1.45;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  }), [])
+
+  useEffect(() => () => {
+    geometry.dispose()
+    material.dispose()
+  }, [geometry, material])
+
+  useFrame(({ gl, size }, delta) => {
+    if (interactionBus.heartPulse > 0.88 && lastPulseRef.current <= 0.88) {
+      progressRef.current = 0
+    }
+    lastPulseRef.current = interactionBus.heartPulse
+    if (progressRef.current < 1.05) {
+      progressRef.current += Math.min(0.05, delta) * 0.92
+    }
+    material.uniforms.uProgress.value = progressRef.current
+    material.uniforms.uScale.value = gl.getPixelRatio() * (size.height / 800) * 185
+    if (ringRef.current) {
+      ringRef.current.visible = progressRef.current < 1.0
+    }
+  })
+
+  return <points ref={ringRef} geometry={geometry} material={material} renderOrder={6} frustumCulled={false} />
+}
+
 function ParticleHeartTopper({
   reducedMotion,
   scanUniforms,
@@ -1204,6 +1442,16 @@ function ParticleHeartTopper({
   const auraMeshRef = useRef<THREE.Mesh>(null)
   const lightRef = useRef<THREE.PointLight>(null)
   const camera = useThree((state) => state.camera)
+  const [hovered, setHovered] = useState(false)
+  const hoverAmt = useRef(0)
+
+  useEffect(() => {
+    if (!hovered) return
+    document.body.style.cursor = 'pointer'
+    return () => {
+      document.body.style.cursor = 'auto'
+    }
+  }, [hovered])
 
   const geometry = useMemo(() => {
     const positions = new Float32Array(HEART_COUNT * 3)
@@ -1445,37 +1693,74 @@ function ParticleHeartTopper({
     auraMat.dispose()
   }, [geometry, heartMat, auraMat])
 
-  useFrame(({ clock, gl, size }) => {
+  useFrame(({ clock, gl, size }, delta) => {
     const time = reducedMotion ? STILL_TIME : clock.elapsedTime
     const since = time - TIMELINE.starStart
     const appear = smooth(since / TIMELINE.starDuration)
-    const flash = !reducedMotion && since > 0 ? Math.exp(-since * 2.6) * 0.85 : 0
-    const breath = reducedMotion ? 1 : 1 + Math.sin(clock.elapsedTime * 1.85) * 0.03
+    const introFlash = !reducedMotion && since > 0 ? Math.exp(-since * 2.6) * 0.85 : 0
+    const beatBoost = interactionBus.audioBeat * 0.14
+    const clickPulse = interactionBus.heartPulse
+    const flash = introFlash + clickPulse * 1.15 + beatBoost * 0.8
+    hoverAmt.current += ((hovered ? 1 : 0) - hoverAmt.current) * Math.min(1, delta * 9)
+    const breath = reducedMotion
+      ? 1
+      : 1 + Math.sin(clock.elapsedTime * 1.85) * 0.03 + beatBoost * 0.35 + clickPulse * 0.22 + hoverAmt.current * 0.08
 
     heartMat.uniforms.uTime.value = reducedMotion ? 0 : clock.elapsedTime
     heartMat.uniforms.uScale.value = gl.getPixelRatio() * (size.height / 800) * 185
     heartMat.uniforms.uAppear.value = appear
     heartMat.uniforms.uFlash.value = flash
-    auraMat.uniforms.uIntensity.value = appear * (1 + flash * 0.65) * breath
+    auraMat.uniforms.uIntensity.value = appear * (1 + flash * 0.65 + hoverAmt.current * 0.35) * breath
 
     if (groupRef.current) {
       groupRef.current.visible = appear > 0.002
-      groupRef.current.scale.setScalar(Math.max(0.001, (0.70 + 0.30 * appear) * (1 + flash * 0.1) * breath))
+      groupRef.current.position.y = HEART_CENTER_Y + interactionBus.scatterAmount * 0.85
+      groupRef.current.scale.setScalar(Math.max(0.001, (0.70 + 0.30 * appear) * (1 + introFlash * 0.1) * breath))
     }
     if (heartPointsRef.current) {
-      heartPointsRef.current.rotation.y = reducedMotion ? 0 : Math.sin(clock.elapsedTime * 0.52) * 0.26
+      heartPointsRef.current.rotation.y = reducedMotion
+        ? 0
+        : Math.sin(clock.elapsedTime * 0.52) * 0.26 + clickPulse * Math.PI * 0.45
     }
     if (auraMeshRef.current) {
       auraMeshRef.current.quaternion.copy(camera.quaternion)
     }
     if (lightRef.current) {
-      lightRef.current.intensity = 2.2 * appear * (1 + flash * 0.5)
+      lightRef.current.intensity = 2.2 * appear * (1 + flash * 0.65)
     }
   })
+
+  const handleHeartClick = (event: ThreeEvent<MouseEvent>) => {
+    if (!interactionBus.heroReady) return
+    event.stopPropagation()
+    interactionBus.triggerHeartPulse()
+    for (let i = 0; i < 6; i += 1) {
+      const ang = (i / 6) * Math.PI * 2
+      interactionBus.emitTrailPoint({
+        x: Math.cos(ang) * 0.55,
+        y: HEART_CENTER_Y + Math.sin(ang) * 0.45,
+        z: 0.2,
+        color: 'gold',
+      })
+    }
+  }
 
   return (
     <group ref={groupRef} position={[0, HEART_CENTER_Y, 0]} visible={false} scale={0.001}>
       <points ref={heartPointsRef} geometry={geometry} material={heartMat} renderOrder={5} frustumCulled={false} />
+      <HeartPulseRing />
+      <mesh
+        onClick={handleHeartClick}
+        onPointerOver={(event) => {
+          if (!interactionBus.heroReady) return
+          event.stopPropagation()
+          setHovered(true)
+        }}
+        onPointerOut={() => setHovered(false)}
+      >
+        <sphereGeometry args={[0.92, 12, 12]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      </mesh>
       <mesh ref={auraMeshRef} material={auraMat} renderOrder={4}>
         <planeGeometry args={[2.5, 2.5]} />
       </mesh>
@@ -1484,13 +1769,187 @@ function ParticleHeartTopper({
   )
 }
 
-export default function Tree({ reducedMotion }: { reducedMotion: boolean }) {
+function TreeInteractionProxy({
+  onPlaceOrnament,
+}: {
+  onPlaceOrnament?: (y: number, angle: number, radius: number) => void
+}) {
+  const downInfoRef = useRef<{
+    clientX: number
+    clientY: number
+    downTime: number
+    scattering: boolean
+    timerId: number | null
+  } | null>(null)
+  const lastTrailAtRef = useRef(0)
+
+  const clearLongPress = () => {
+    const info = downInfoRef.current
+    if (!info) return
+    if (info.timerId !== null) {
+      window.clearTimeout(info.timerId)
+      info.timerId = null
+    }
+    if (info.scattering) {
+      info.scattering = false
+      interactionBus.setScatter(false)
+      interactionBus.unlockOrbit()
+    }
+  }
+
+  useEffect(() => {
+    const onWindowRelease = () => {
+      clearLongPress()
+      downInfoRef.current = null
+    }
+    window.addEventListener('pointerup', onWindowRelease)
+    window.addEventListener('pointercancel', onWindowRelease)
+    return () => {
+      window.removeEventListener('pointerup', onWindowRelease)
+      window.removeEventListener('pointercancel', onWindowRelease)
+      clearLongPress()
+    }
+  }, [])
+
+  const handlePointerMove = (event: ThreeEvent<PointerEvent>) => {
+    if (!interactionBus.heroReady) return
+    event.stopPropagation()
+
+    // Cancel pending long-press if user starts orbiting/dragging
+    const info = downInfoRef.current
+    if (info && !info.scattering && info.timerId !== null) {
+      const dx = event.clientX - info.clientX
+      const dy = event.clientY - info.clientY
+      if (dx * dx + dy * dy > 64) {
+        window.clearTimeout(info.timerId)
+        info.timerId = null
+      }
+    }
+
+    interactionBus.updateTreeHover(event.point)
+
+    const now = performance.now()
+    if (now - lastTrailAtRef.current > 36) {
+      lastTrailAtRef.current = now
+      interactionBus.emitTrailPoint({
+        x: event.point.x,
+        y: event.point.y,
+        z: event.point.z,
+        color: interactionBus.decorateMode ? 'rose' : 'gold',
+      })
+      const heightRatio = THREE.MathUtils.clamp((event.point.y - TREE_BASE_Y) / TREE_HEIGHT, 0, 1)
+      soundEngine.playTreeHarp(heightRatio)
+    }
+  }
+
+  const handlePointerDown = (event: ThreeEvent<PointerEvent>) => {
+    if (!interactionBus.heroReady || event.button !== 0) return
+    event.stopPropagation()
+    interactionBus.notifyUserInteraction()
+
+    clearLongPress()
+    const info = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      downTime: performance.now(),
+      scattering: false,
+      timerId: null as number | null,
+    }
+    if (!interactionBus.decorateMode) {
+      info.timerId = window.setTimeout(() => {
+        if (downInfoRef.current !== info) return
+        info.timerId = null
+        info.scattering = true
+        interactionBus.lockOrbit()
+        interactionBus.setScatter(true)
+      }, 380)
+    }
+    downInfoRef.current = info
+  }
+
+  const handlePointerUp = (event: ThreeEvent<PointerEvent>) => {
+    if (!interactionBus.heroReady) return
+    const info = downInfoRef.current
+    if (!info) return
+    event.stopPropagation()
+
+    const wasScattering = info.scattering
+    const dx = event.clientX - info.clientX
+    const dy = event.clientY - info.clientY
+    const elapsed = performance.now() - info.downTime
+    clearLongPress()
+    downInfoRef.current = null
+
+    if (wasScattering || dx * dx + dy * dy > 49 || elapsed > 370) return
+
+    const clampedY = THREE.MathUtils.clamp(event.point.y, TREE_BASE_Y + 0.55, TREE_HEIGHT - 0.55)
+    const tierT = THREE.MathUtils.clamp((clampedY - TREE_BASE_Y) / TREE_HEIGHT, 0.04, 0.94)
+    const angle = Math.atan2(event.point.z, event.point.x)
+
+    if (interactionBus.decorateMode && onPlaceOrnament) {
+      const snapRadius = firBoughRadius(tierT) * 1.03
+      onPlaceOrnament(clampedY, angle, snapRadius)
+      for (let i = 0; i < 4; i += 1) {
+        interactionBus.emitTrailPoint({
+          x: Math.cos(angle) * snapRadius,
+          y: clampedY,
+          z: Math.sin(angle) * snapRadius,
+          color: 'gold',
+        })
+      }
+      return
+    }
+
+    interactionBus.triggerTreePulse(event.point)
+    soundEngine.playTreePulse(tierT)
+    for (let i = 0; i < 5; i += 1) {
+      interactionBus.emitTrailPoint({
+        x: event.point.x,
+        y: event.point.y,
+        z: event.point.z,
+        color: 'gold',
+      })
+    }
+  }
+
+  return (
+    <mesh
+      position={[0, TREE_BASE_Y + TREE_HEIGHT * 0.5, 0]}
+      onPointerMove={handlePointerMove}
+      onPointerOut={() => interactionBus.clearTreeHover()}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+    >
+      <coneGeometry args={[3.05, TREE_HEIGHT, 20, 1, false]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+    </mesh>
+  )
+}
+
+export default function Tree({
+  reducedMotion,
+  onPlaceOrnament,
+}: {
+  reducedMotion: boolean
+  onPlaceOrnament?: (y: number, angle: number, radius: number) => void
+}) {
   const treeBodyRef = useRef<THREE.Group>(null)
   const skeleton = useMemo(buildFirSkeleton, [])
   const scanUniforms = useMemo<ScanUniforms>(() => ({
     uScanY: { value: SCAN_TOP_Y + 0.8 },
     uScanActive: { value: 1 },
     uScanBand: { value: 0 },
+  }), [])
+
+  const interactionUniforms = useMemo<InteractionUniforms>(() => ({
+    uPointerPos: { value: new THREE.Vector3(0, -100, 0) },
+    uPointerStrength: { value: 0 },
+    uPulseOrigin: { value: new THREE.Vector3(0, 4.2, 0) },
+    uPulseRadius: { value: 0 },
+    uPulseStrength: { value: 0 },
+    uScatter: { value: 0 },
+    uBeat: { value: 0 },
+    uRibbonSurge: { value: 0 },
   }), [])
 
   useFrame(({ clock }) => {
@@ -1500,6 +1959,15 @@ export default function Tree({ reducedMotion }: { reducedMotion: boolean }) {
     scanUniforms.uScanActive.value = scan.scanActive
     scanUniforms.uScanBand.value = scan.scanBand
 
+    interactionUniforms.uPointerPos.value.copy(interactionBus.pointerWorld)
+    interactionUniforms.uPointerStrength.value = interactionBus.pointerActive
+    interactionUniforms.uPulseOrigin.value.copy(interactionBus.pulseOrigin)
+    interactionUniforms.uPulseRadius.value = interactionBus.pulseRadius
+    interactionUniforms.uPulseStrength.value = interactionBus.pulseStrength
+    interactionUniforms.uScatter.value = interactionBus.scatterAmount
+    interactionUniforms.uBeat.value = interactionBus.audioBeat
+    interactionUniforms.uRibbonSurge.value = interactionBus.ribbonSurge
+
     if (treeBodyRef.current) {
       treeBodyRef.current.visible = reducedMotion || time >= TIMELINE.transformScanStart - 0.02
     }
@@ -1508,10 +1976,25 @@ export default function Tree({ reducedMotion }: { reducedMotion: boolean }) {
   return (
     <group>
       <group ref={treeBodyRef} visible={false}>
-        <EvergreenFirVolumeLayer skeleton={skeleton} reducedMotion={reducedMotion} scanUniforms={scanUniforms} />
-        <EvergreenFirFrostLayer skeleton={skeleton} reducedMotion={reducedMotion} scanUniforms={scanUniforms} />
-        <GoldenSpiralRibbon reducedMotion={reducedMotion} scanUniforms={scanUniforms} />
+        <EvergreenFirVolumeLayer
+          skeleton={skeleton}
+          reducedMotion={reducedMotion}
+          scanUniforms={scanUniforms}
+          interactionUniforms={interactionUniforms}
+        />
+        <EvergreenFirFrostLayer
+          skeleton={skeleton}
+          reducedMotion={reducedMotion}
+          scanUniforms={scanUniforms}
+          interactionUniforms={interactionUniforms}
+        />
+        <GoldenSpiralRibbon
+          reducedMotion={reducedMotion}
+          scanUniforms={scanUniforms}
+          interactionUniforms={interactionUniforms}
+        />
         <FloatingStardustAndAuraLights reducedMotion={reducedMotion} scanUniforms={scanUniforms} />
+        <TreeInteractionProxy onPlaceOrnament={onPlaceOrnament} />
       </group>
       <ParticleHeartTopper reducedMotion={reducedMotion} scanUniforms={scanUniforms} />
     </group>

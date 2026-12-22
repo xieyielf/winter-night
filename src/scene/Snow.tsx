@@ -75,7 +75,7 @@ function SnowLayer({ count, seed, xHalfWidth, zRange, size, speed, opacity, text
         p.x += sin(uTime * 0.35 + aSeed * 6.2831) * 0.45;
         p.z += cos(uTime * 0.27 + aSeed * 4.1) * 0.25;
         vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
-        gl_PointSize = min(aSize * uScale / -mvPosition.z, 180.0);
+        gl_PointSize = clamp(aSize * uScale / max(2.2, -mvPosition.z), 1.5, 52.0);
         gl_Position = projectionMatrix * mvPosition;
         float spin = 0.25 + fract(aSeed * 7.3) * 0.6;
         float direction = fract(aSeed * 3.7) > 0.5 ? 1.0 : -1.0;
@@ -134,12 +134,12 @@ export default function Snow({ reducedMotion }: { reducedMotion: boolean }) {
 
   return (
     <group>
-      {/* Near: a few big crystals drifting close to the lens. */}
-      <SnowLayer count={70} seed={0x51a7} xHalfWidth={8} zRange={[13, 19]} size={[0.55, 1.1]} speed={[0.5, 0.9]} opacity={0.95} texture={crystalTexture} reducedMotion={reducedMotion} />
-      {/* Middle: the body of the snowfall around the tree. */}
-      <SnowLayer count={420} seed={0x51a8} xHalfWidth={14} zRange={[3, 13]} size={[0.22, 0.45]} speed={[0.4, 0.8]} opacity={0.85} texture={crystalTexture} reducedMotion={reducedMotion} />
-      {/* Far: a dense fine curtain behind the tree. */}
-      <SnowLayer count={1300} seed={0x51a9} xHalfWidth={22} zRange={[-9, 3]} size={[0.12, 0.26]} speed={[0.3, 0.6]} opacity={0.7} texture={crystalTexture} reducedMotion={reducedMotion} />
+      {/* Near: subtle cinematic out-of-focus snow bokeh drifting gently past the lens. */}
+      <SnowLayer count={55} seed={0x51a7} xHalfWidth={9} zRange={[12, 18]} size={[0.28, 0.52]} speed={[0.45, 0.82]} opacity={0.44} texture={crystalTexture} reducedMotion={reducedMotion} />
+      {/* Middle: crisp delicate winter snow surrounding the fir tree. */}
+      <SnowLayer count={440} seed={0x51a8} xHalfWidth={15} zRange={[2, 12]} size={[0.16, 0.30]} speed={[0.38, 0.74]} opacity={0.68} texture={crystalTexture} reducedMotion={reducedMotion} />
+      {/* Far: fine atmospheric snow veil shimmering behind the canopy. */}
+      <SnowLayer count={1350} seed={0x51a9} xHalfWidth={24} zRange={[-12, 2]} size={[0.09, 0.20]} speed={[0.28, 0.56]} opacity={0.56} texture={crystalTexture} reducedMotion={reducedMotion} />
     </group>
   )
 }

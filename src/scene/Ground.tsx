@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { TIMELINE, smooth } from '../timeline'
 import { iceRoughnessTexture } from '../textures'
 
-/** A pool of cold moonlight with a subtle warm glow beneath the tree once formed. */
+/** A soft pool of moonlight and warm tree-base reflection beneath the fir skirt. */
 function TreeGlow({ reducedMotion }: { reducedMotion: boolean }) {
   const material = useMemo(() => new THREE.ShaderMaterial({
     uniforms: { uOpacity: { value: 0 } },
@@ -21,10 +21,11 @@ function TreeGlow({ reducedMotion }: { reducedMotion: boolean }) {
       varying vec2 vUv;
       void main() {
         float d = length(vUv - vec2(0.5)) * 2.0;
-        float edge = 1.0 - smoothstep(0.7, 1.0, d);
-        vec3 coldPool = vec3(0.66, 0.82, 1.0) * exp(-d * 4.0) * 0.24;
-        vec3 warmCore = vec3(1.0, 0.82, 0.56) * exp(-d * 8.5) * 0.14;
-        gl_FragColor = vec4(coldPool + warmCore, (exp(-d * 4.0) * 0.24 + exp(-d * 8.5) * 0.12) * edge * uOpacity);
+        float edge = 1.0 - smoothstep(0.68, 1.0, d);
+        vec3 coldPool = vec3(0.45, 0.65, 0.92) * exp(-d * 3.8) * 0.16;
+        vec3 warmCore = vec3(1.0, 0.80, 0.48) * exp(-d * 7.2) * 0.18;
+        float alpha = (exp(-d * 3.8) * 0.16 + exp(-d * 7.2) * 0.16) * edge * uOpacity;
+        gl_FragColor = vec4(coldPool + warmCore, alpha);
       }
     `,
     transparent: true,
@@ -50,6 +51,7 @@ function TreeGlow({ reducedMotion }: { reducedMotion: boolean }) {
   )
 }
 
+/** Seamless circular midnight frozen lake melting cleanly into the surrounding alpine ring. */
 export default function Ground({ reducedMotion }: { reducedMotion: boolean }) {
   const iceRoughness = useMemo(iceRoughnessTexture, [])
 
@@ -60,18 +62,18 @@ export default function Ground({ reducedMotion }: { reducedMotion: boolean }) {
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.18, 0]}>
-        <planeGeometry args={[80, 80]} />
+        <circleGeometry args={[58, 72]} />
         <MeshReflectorMaterial
-          mirror={0.68}
-          blur={[280, 100]}
+          mirror={0.72}
+          blur={[340, 120]}
           resolution={512}
-          mixBlur={0.92}
-          mixStrength={0.78}
-          roughness={0.76}
+          mixBlur={0.94}
+          mixStrength={0.82}
+          roughness={0.74}
           roughnessMap={iceRoughness}
-          metalness={0.42}
-          color="#3b4f70"
-          depthScale={0.22}
+          metalness={0.36}
+          color="#1a2740"
+          depthScale={0.24}
           minDepthThreshold={0.2}
           maxDepthThreshold={1.4}
         />
