@@ -207,9 +207,10 @@ function PlacedOrnamentMesh({
     const t = Math.min(1, ageRef.current / 0.45)
     const bounce = t >= 1 ? 1 : 1 - Math.exp(-t * 8) * Math.cos(t * 14)
 
-    // Base position on outer fir bough + gentle winter breeze sway
-    let x = Math.cos(item.angle) * item.radius
-    let z = Math.sin(item.angle) * item.radius
+    // Base position on outer fir bough synchronized with tree self-rotation + gentle breeze sway
+    const displayAngle = item.angle - interactionBus.treeRotationY
+    let x = Math.cos(displayAngle) * item.radius
+    let z = Math.sin(displayAngle) * item.radius
     let y = item.y
 
     const phase = item.seed * Math.PI * 2
@@ -234,7 +235,7 @@ function PlacedOrnamentMesh({
     const beatScale = 1 + interactionBus.audioBeat * 0.1
     const hoverScale = decorateMode && hovered ? 1.22 : 1.0
     groupRef.current.position.set(x, y, z)
-    groupRef.current.rotation.y = -item.angle + Math.PI * 0.5 + Math.sin(time * 1.1 + phase) * 0.22
+    groupRef.current.rotation.y = -displayAngle + Math.PI * 0.5 + Math.sin(time * 1.1 + phase) * 0.22
     groupRef.current.rotation.z = Math.sin(time * 1.4 + phase) * 0.08
     groupRef.current.scale.setScalar(Math.max(0.001, reveal * bounce * beatScale * hoverScale))
   })

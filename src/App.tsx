@@ -25,8 +25,8 @@ import {
   type WishLanternItem,
 } from './interaction/interactionBus'
 import CameraRig from './scene/CameraRig'
+import GreetingOverlay from './components/GreetingOverlay'
 import Fireworks from './scene/Fireworks'
-import Greeting from './scene/Greeting'
 import Ground from './scene/Ground'
 import MagicCursorTrail from './scene/MagicCursorTrail'
 import MusicBoxAnchor from './scene/MusicBoxAnchor'
@@ -112,6 +112,7 @@ function Scene({
   onPickAudioFile,
   onOpenWishComposer,
   onSelectWish,
+  onResetWishes,
   onToggleDecorateMode,
   onSelectOrnamentKind,
   onPlaceOrnament,
@@ -131,6 +132,7 @@ function Scene({
   onPickAudioFile: () => void
   onOpenWishComposer: () => void
   onSelectWish: (item: WishLanternItem) => void
+  onResetWishes: () => void
   onToggleDecorateMode: () => void
   onSelectOrnamentKind: (kind: OrnamentKind) => void
   onPlaceOrnament: (y: number, angle: number, radius: number) => void
@@ -186,6 +188,7 @@ function Scene({
         recentWishIds={recentWishIds}
         onOpenWishComposer={onOpenWishComposer}
         onSelectWish={onSelectWish}
+        onResetWishes={onResetWishes}
       />
       <MusicBoxAnchor
         reducedMotion={reducedMotion}
@@ -203,7 +206,6 @@ function Scene({
         onRemoveOrnament={onRemoveOrnament}
         onClearOrnaments={onClearOrnaments}
       />
-      <Greeting reducedMotion={reducedMotion} />
       <EffectComposer multisampling={2}>
         <Bloom intensity={0.95} luminanceThreshold={0.55} luminanceSmoothing={0.3} mipmapBlur />
         <Vignette offset={0.2} darkness={0.46} />
@@ -231,7 +233,6 @@ export default function App() {
   const [selectedWish, setSelectedWish] = useState<WishLanternItem | null>(null)
 
   const [audioDragging, setAudioDragging] = useState(false)
-  const [heroSettled, setHeroSettled] = useState(false)
   const [whisperVisible, setWhisperVisible] = useState(false)
   const [toastText, setToastText] = useState<string | null>(null)
   const toastTimerRef = useRef<number | null>(null)
@@ -280,7 +281,6 @@ export default function App() {
     const showDelay = reducedMotion ? 900 : Math.round((TIMELINE.keepsakeStart + 1.4) * 1000)
     let hideTimer: number | null = null
     const showTimer = window.setTimeout(() => {
-      setHeroSettled(true)
       if (dismissed) return
       setWhisperVisible(true)
       hideTimer = window.setTimeout(() => setWhisperVisible(false), 6200)
@@ -435,8 +435,21 @@ export default function App() {
     setWishComposerOpen(false)
     setWishDraft('')
     soundEngine.playLanternRelease()
-    showEphemeralToast('许愿天灯已绕树升空 · 点击空中天灯可随时重温', 2800)
+    showEphemeralToast('许愿天灯已绕树升空 · 点击可重温，双击树下天灯可重置全部', 3200)
   }, [wishDraft, showEphemeralToast])
+
+  const handleResetWishes = useCallback(() => {
+    if (wishes.length === 0) {
+      showEphemeralToast('当前夜空还没有已放飞的许愿天灯', 2000)
+      return
+    }
+    setWishes([])
+    saveWishes([])
+    setRecentWishIds(new Set())
+    setSelectedWish(null)
+    setWishComposerOpen(false)
+    showEphemeralToast('已重置全部许愿天灯，可重新放飞新心愿', 2400)
+  }, [wishes.length, showEphemeralToast])
 
   const toggleDecorateMode = useCallback(() => {
     setDecorateMode((prev) => {
@@ -517,6 +530,7 @@ export default function App() {
           onPickAudioFile={triggerAudioPicker}
           onOpenWishComposer={openWishComposer}
           onSelectWish={setSelectedWish}
+          onResetWishes={handleResetWishes}
           onToggleDecorateMode={toggleDecorateMode}
           onSelectOrnamentKind={setActiveOrnamentKind}
           onPlaceOrnament={handlePlaceOrnament}
@@ -526,27 +540,12 @@ export default function App() {
       </Canvas>
       <div className="winter-night__grain" />
       <div className="winter-night__edge-light" />
+      <GreetingOverlay reducedMotion={reducedMotion} />
 
       {whisperVisible && !toastText && (
         <p className="whisper-hint" aria-live="polite">
           轻抚树冠与夜空 · 长按树身散作星河 · 点击树下八音盒、许愿灯与礼盒探索互动
         </p>
-      )}
-
-      {heroSettled && (
-        <button
-          type="button"
-          className="reset-view-btn"
-          onClick={handleResetView}
-          aria-label="复位视角"
-          title="复位视角 (快捷键 R)"
-        >
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-            <path d="M3 3v5h5" />
-          </svg>
-          <span>复位</span>
-        </button>
       )}
 
       {toastText && (

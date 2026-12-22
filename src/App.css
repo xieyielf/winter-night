@@ -327,38 +327,151 @@
   text-shadow: 0 0 22px rgba(255, 212, 120, 0.5);
 }
 
-.reset-view-btn {
+/* Right-side floating 2D calligraphic blessing overlay matching docs/reference/tree.mp4 */
+.greeting-overlay {
   position: fixed;
-  right: 22px;
-  bottom: 22px;
-  z-index: 12;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(244, 208, 120, 0.28);
-  background: rgba(8, 15, 30, 0.52);
-  color: rgba(250, 232, 186, 0.88);
-  font-family: 'LXGW WenKai TC', 'PingFang SC', serif;
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  cursor: pointer;
-  opacity: 0.56;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition: opacity 0.25s ease, transform 0.22s ease, border-color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
-  animation: modal-fade-in 0.6s ease-out;
+  right: clamp(24px, 5.5vw, 84px);
+  top: clamp(68px, 19vh, 195px);
+  z-index: 8;
+  max-width: min(440px, 40vw);
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
 }
 
-.reset-view-btn:hover {
+.greeting-overlay--visible {
   opacity: 1;
-  transform: translateY(-1px);
-  border-color: rgba(252, 220, 140, 0.68);
-  background: rgba(14, 24, 44, 0.78);
-  box-shadow: 0 6px 22px rgba(255, 214, 120, 0.22);
 }
 
-.reset-view-btn:active {
-  transform: translateY(0) scale(0.96);
+.greeting-overlay__title {
+  margin: 0;
+  font-family: 'Great Vibes', 'Snell Roundhand', 'Apple Chancery', cursive;
+  font-weight: 400;
+  font-size: clamp(36px, 4.1vw, 64px);
+  line-height: 1.18;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #fffdf7;
+  text-shadow:
+    0 0 18px rgba(255, 246, 224, 0.52),
+    0 0 38px rgba(255, 232, 184, 0.24);
+  clip-path: inset(0 100% 0 0);
+}
+
+.greeting-overlay--visible .greeting-overlay__title {
+  animation: greeting-write-in 1.45s cubic-bezier(0.25, 0.8, 0.35, 1) forwards;
+}
+
+.greeting-overlay__to {
+  margin: 8px 0 18px 8px;
+  color: rgba(255, 252, 245, 0.96);
+  text-shadow:
+    0 0 16px rgba(255, 246, 222, 0.48),
+    0 0 30px rgba(255, 230, 182, 0.2);
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.greeting-overlay--visible .greeting-overlay__to {
+  animation: greeting-line-in 0.9s ease-out 1.15s forwards;
+}
+
+.greeting-overlay__to-prefix {
+  font-family: 'Cormorant Garamond', 'Palatino Linotype', Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(20px, 2vw, 29px);
+  letter-spacing: 0.06em;
+  margin-right: 4px;
+}
+
+.greeting-overlay__to-name {
+  font-family: 'Zhi Mang Xing', 'Xingkai SC', 'STXingkai', 'Ma Shan Zheng', cursive;
+  font-size: clamp(26px, 2.55vw, 37px);
+  letter-spacing: 0.12em;
+}
+
+.greeting-overlay__body {
+  margin-left: 10px;
+  text-align: left;
+}
+
+.greeting-overlay__line {
+  margin: 0;
+  font-family: 'Long Cang', 'Xingkai SC', 'STXingkai', 'Zhi Mang Xing', 'Ma Shan Zheng', cursive;
+  font-size: clamp(18px, 1.78vw, 25px);
+  line-height: 1.9;
+  letter-spacing: 0.1em;
+  color: rgba(255, 251, 242, 0.92);
+  text-shadow: 0 0 14px rgba(255, 244, 218, 0.4);
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.greeting-overlay--visible .greeting-overlay__line {
+  animation: greeting-line-in 0.85s ease-out calc(1.7s + var(--line-index, 0) * 0.38s) forwards;
+}
+
+.greeting-overlay--still,
+.greeting-overlay--still .greeting-overlay__title,
+.greeting-overlay--still .greeting-overlay__to,
+.greeting-overlay--still .greeting-overlay__line {
+  opacity: 1;
+  transform: none;
+  clip-path: inset(0 0 0 0);
+  animation: none;
+}
+
+@keyframes greeting-write-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes greeting-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 767px) {
+  .greeting-overlay {
+    right: 16px;
+    top: 28px;
+    max-width: 68vw;
+  }
+
+  .greeting-overlay__title {
+    font-size: clamp(26px, 7.6vw, 38px);
+  }
+
+  .greeting-overlay__to {
+    margin: 4px 0 10px 4px;
+  }
+
+  .greeting-overlay__to-prefix {
+    font-size: 16px;
+  }
+
+  .greeting-overlay__to-name {
+    font-size: 22px;
+  }
+
+  .greeting-overlay__body {
+    margin-left: 4px;
+  }
+
+  .greeting-overlay__line {
+    font-size: 15px;
+    line-height: 1.75;
+  }
 }

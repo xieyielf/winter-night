@@ -484,15 +484,16 @@ function EvergreenFirVolumeLayer({
         gl_PointSize = clamp(aSize * distScale * (1.0 + hoverGlow * 0.14 + pulseGlow * 0.22), 1.1, 17.5);
         gl_Position = projectionMatrix * mvPosition;
 
-        // Soft top-front moonlight key + gentle fill + feathery rim light
+        // Soft top-front moonlight key + gentle fill + feathery rim light in world space
+        vec3 worldNormal = normalize(mat3(modelMatrix) * aNormal);
         vec3 keyDir = normalize(vec3(-0.34, 0.76, 0.55));
         vec3 fillDir = normalize(vec3(0.55, 0.28, 0.75));
-        float keyDiff = max(dot(aNormal, keyDir), 0.0);
-        float fillDiff = max(dot(aNormal, fillDir), 0.0);
+        float keyDiff = max(dot(worldNormal, keyDir), 0.0);
+        float fillDiff = max(dot(worldNormal, fillDir), 0.0);
 
         vec3 viewVec = cameraPosition - worldPos.xyz;
         vec3 viewDir = viewVec / max(length(viewVec), 0.0001);
-        float rim = pow(max(0.0, 1.0 - max(dot(aNormal, viewDir), 0.0)), 2.1);
+        float rim = pow(max(0.0, 1.0 - max(dot(worldNormal, viewDir), 0.0)), 2.1);
 
         // Maintain rich deep-pine shadow pockets inside while outer snowy tips catch winter light
         float lit = (0.34 + 0.54 * keyDiff + 0.24 * fillDiff) * (0.40 + 0.60 * aShade);
@@ -1720,7 +1721,7 @@ function ParticleHeartTopper({
     if (heartPointsRef.current) {
       heartPointsRef.current.rotation.y = reducedMotion
         ? 0
-        : Math.sin(clock.elapsedTime * 0.52) * 0.26 + clickPulse * Math.PI * 0.45
+        : interactionBus.treeRotationY + clickPulse * Math.PI * 0.45
     }
     if (auraMeshRef.current) {
       auraMeshRef.current.quaternion.copy(camera.quaternion)
@@ -1884,16 +1885,17 @@ function TreeInteractionProxy({
 
     const clampedY = THREE.MathUtils.clamp(event.point.y, TREE_BASE_Y + 0.55, TREE_HEIGHT - 0.55)
     const tierT = THREE.MathUtils.clamp((clampedY - TREE_BASE_Y) / TREE_HEIGHT, 0.04, 0.94)
-    const angle = Math.atan2(event.point.z, event.point.x)
+    const worldAngle = Math.atan2(event.point.z, event.point.x)
+    const angle = worldAngle + interactionBus.treeRotationY
 
     if (interactionBus.decorateMode && onPlaceOrnament) {
       const snapRadius = firBoughRadius(tierT) * 1.03
       onPlaceOrnament(clampedY, angle, snapRadius)
       for (let i = 0; i < 4; i += 1) {
         interactionBus.emitTrailPoint({
-          x: Math.cos(angle) * snapRadius,
+          x: Math.cos(worldAngle) * snapRadius,
           y: clampedY,
-          z: Math.sin(angle) * snapRadius,
+          z: Math.sin(worldAngle) * snapRadius,
           color: 'gold',
         })
       }
@@ -1934,6 +1936,7 @@ export default function Tree({
   onPlaceOrnament?: (y: number, angle: number, radius: number) => void
 }) {
   const treeBodyRef = useRef<THREE.Group>(null)
+  const spinSpeedRef = useRef(0)
   const skeleton = useMemo(buildFirSkeleton, [])
   const scanUniforms = useMemo<ScanUniforms>(() => ({
     uScanY: { value: SCAN_TOP_Y + 0.8 },
@@ -1952,16 +1955,39 @@ export default function Tree({
     uRibbonSurge: { value: 0 },
   }), [])
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
+    const dt = Math.min(0.05, Math.max(0.001, delta))
     const time = reducedMotion ? STILL_TIME : clock.elapsedTime
     const scan = computeScanState(time, reducedMotion)
     scanUniforms.uScanY.value = scan.scanY
     scanUniforms.uScanActive.value = scan.scanActive
     scanUniforms.uScanBand.value = scan.scanBand
 
-    interactionUniforms.uPointerPos.value.copy(interactionBus.pointerWorld)
+    // Gentle music-box self-rotation after the opening reveal; pauses smoothly while decorating
+    const spinRamp = reducedMotion ? 0 : smooth((time - TIMELINE.heroRevealStart) / 2.4)
+    const targetSpeed = interactionBus.decorateMode ? 0 : (0.19 + interactionBus.audioBass * 0.06) * spinRamp
+    spinSpeedRef.current += (targetSpeed - spinSpeedRef.current) * Math.min(1, dt * 3.5)
+    interactionBus.treeRotationY += spinSpeedRef.current * dt
+
+    const rotY = interactionBus.treeRotationY
+    const cosR = Math.cos(rotY)
+    const sinR = Math.sin(rotY)
+
+    // Transform world-space pointer & shockwave origins into the rotating tree's local space
+    const pw = interactionBus.pointerWorld
+    interactionUniforms.uPointerPos.value.set(
+      pw.x * cosR - pw.z * sinR,
+      pw.y,
+      pw.x * sinR + pw.z * cosR,
+    )
     interactionUniforms.uPointerStrength.value = interactionBus.pointerActive
-    interactionUniforms.uPulseOrigin.value.copy(interactionBus.pulseOrigin)
+
+    const po = interactionBus.pulseOrigin
+    interactionUniforms.uPulseOrigin.value.set(
+      po.x * cosR - po.z * sinR,
+      po.y,
+      po.x * sinR + po.z * cosR,
+    )
     interactionUniforms.uPulseRadius.value = interactionBus.pulseRadius
     interactionUniforms.uPulseStrength.value = interactionBus.pulseStrength
     interactionUniforms.uScatter.value = interactionBus.scatterAmount
@@ -1969,6 +1995,7 @@ export default function Tree({
     interactionUniforms.uRibbonSurge.value = interactionBus.ribbonSurge
 
     if (treeBodyRef.current) {
+      treeBodyRef.current.rotation.y = rotY
       treeBodyRef.current.visible = reducedMotion || time >= TIMELINE.transformScanStart - 0.02
     }
   })

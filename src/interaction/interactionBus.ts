@@ -134,6 +134,7 @@ class InteractionBus {
   orbitLockCount = 0
   decorateMode = false
   heroReady = false
+  treeRotationY = 0
 
   private hasInteracted = false
   private fireworkCount = 0

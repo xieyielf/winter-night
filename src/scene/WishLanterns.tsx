@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
+import { soundEngine } from '../audio/soundEngine'
 import { interactionBus, type WishLanternItem } from '../interaction/interactionBus'
 import { STILL_TIME, TIMELINE, TREE_BASE_Y, smooth } from '../timeline'
 
@@ -37,18 +38,23 @@ function createLanternMaterials() {
 
 /**
  * Diegetic 3D warm paper sky-lantern floating at the front-left of the tree skirt
- * (symmetrical to the front-right ornament gift box). Click to write & launch a wish.
+ * (symmetrical to the front-right ornament gift box).
+ * - Single click: open composer to write & launch a wish.
+ * - Double click: clear & reset all launched wish lanterns (no extra UI buttons).
  */
 function LanternAnchor({
   reducedMotion,
   onOpenWishComposer,
+  onResetWishes,
 }: {
   reducedMotion: boolean
   onOpenWishComposer: () => void
+  onResetWishes: () => void
 }) {
   const groupRef = useRef<THREE.Group>(null)
   const flameRef = useRef<THREE.Mesh>(null)
   const lightRef = useRef<THREE.PointLight>(null)
+  const clickTimerRef = useRef<number | null>(null)
   const [hovered, setHovered] = useState(false)
   const hoverAmt = useRef(0)
   const interactiveRef = useRef(false)
@@ -68,6 +74,7 @@ function LanternAnchor({
   }, [hovered])
 
   useEffect(() => () => {
+    if (clickTimerRef.current !== null) window.clearTimeout(clickTimerRef.current)
     bodyGeo.dispose()
     capGeo.dispose()
     ringGeo.dispose()
@@ -109,7 +116,28 @@ function LanternAnchor({
     if (!interactiveRef.current) return
     event.stopPropagation()
     interactionBus.notifyUserInteraction()
-    onOpenWishComposer()
+
+    if (clickTimerRef.current !== null) {
+      window.clearTimeout(clickTimerRef.current)
+      clickTimerRef.current = null
+      soundEngine.playOrnamentHang(true)
+      for (let i = 0; i < 6; i += 1) {
+        const ang = (i / 6) * Math.PI * 2
+        interactionBus.emitTrailPoint({
+          x: ANCHOR_POS[0] + Math.cos(ang) * 0.28,
+          y: ANCHOR_POS[1] + 0.1 + Math.sin(ang) * 0.2,
+          z: ANCHOR_POS[2] + Math.sin(ang) * 0.28,
+          color: 'gold',
+        })
+      }
+      onResetWishes()
+      return
+    }
+
+    clickTimerRef.current = window.setTimeout(() => {
+      clickTimerRef.current = null
+      onOpenWishComposer()
+    }, 230)
   }
 
   return (
@@ -243,16 +271,22 @@ export default function WishLanterns({
   recentWishIds,
   onOpenWishComposer,
   onSelectWish,
+  onResetWishes,
 }: {
   reducedMotion: boolean
   wishes: WishLanternItem[]
   recentWishIds: ReadonlySet<string>
   onOpenWishComposer: () => void
   onSelectWish: (item: WishLanternItem) => void
+  onResetWishes: () => void
 }) {
   return (
     <group>
-      <LanternAnchor reducedMotion={reducedMotion} onOpenWishComposer={onOpenWishComposer} />
+      <LanternAnchor
+        reducedMotion={reducedMotion}
+        onOpenWishComposer={onOpenWishComposer}
+        onResetWishes={onResetWishes}
+      />
       {wishes.map((item) => (
         <FloatingWishLantern
           key={item.id}
