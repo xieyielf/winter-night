@@ -1,0 +1,143 @@
+.winter-night {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  background: #040814;
+}
+
+.winter-night canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  outline: none;
+}
+
+.winter-night__grain,
+.winter-night__edge-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.winter-night__grain {
+  z-index: 2;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E");
+  mix-blend-mode: screen;
+}
+
+.winter-night__edge-light {
+  z-index: 3;
+  background:
+    linear-gradient(180deg, rgba(1, 3, 9, 0.2), transparent 15%, transparent 77%, rgba(2, 5, 11, 0.36)),
+    radial-gradient(ellipse at 50% 47%, transparent 45%, rgba(1, 3, 9, 0.46) 100%);
+}
+
+.painting-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 9, 20, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: modal-fade-in 0.28s ease-out;
+}
+
+.painting-modal__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: min(520px, 90vw);
+  padding: 20px 20px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(244, 208, 120, 0.34);
+  background: linear-gradient(160deg, rgba(16, 26, 44, 0.92), rgba(7, 13, 25, 0.96));
+  box-shadow:
+    0 24px 72px rgba(0, 0, 0, 0.65),
+    0 0 36px rgba(255, 214, 118, 0.14);
+  animation: modal-scale-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.painting-modal__close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 224, 148, 0.25);
+  border-radius: 999px;
+  background: rgba(8, 14, 28, 0.68);
+  color: rgba(255, 240, 205, 0.88);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.painting-modal__close:hover {
+  background: rgba(255, 214, 118, 0.2);
+  border-color: rgba(255, 224, 148, 0.65);
+  transform: scale(1.06);
+}
+
+.painting-modal__frame {
+  width: 100%;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 208, 122, 0.55);
+  background: linear-gradient(135deg, rgba(245, 210, 126, 0.22), rgba(140, 102, 34, 0.16));
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
+}
+
+.painting-modal__img {
+  display: block;
+  width: 100%;
+  max-height: 68svh;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.painting-modal__caption {
+  margin: 16px 0 4px;
+  font-family: 'Cormorant Garamond', 'Ma Shan Zheng', 'LXGW WenKai TC', Georgia, serif;
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  color: #fae8ba;
+  text-shadow: 0 0 18px rgba(255, 224, 148, 0.65);
+}
+
+.painting-modal__hint {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(196, 212, 238, 0.58);
+}
+
+@keyframes modal-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-scale-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
