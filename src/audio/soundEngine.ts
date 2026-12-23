@@ -7,11 +7,12 @@ export type SoundEngineSnapshot = {
   unlocked: boolean
 }
 
+const AUDIO_BASE = `${import.meta.env.BASE_URL}audio/`
 const LOCAL_TRACK_CANDIDATES = [
-  '/audio/first-snow.mp3',
-  '/audio/first-snow.m4a',
-  '/audio/first-snow.ogg',
-  '/audio/first-snow.wav',
+  `${AUDIO_BASE}first-snow.mp3`,
+  `${AUDIO_BASE}first-snow.m4a`,
+  `${AUDIO_BASE}first-snow.ogg`,
+  `${AUDIO_BASE}first-snow.wav`,
 ]
 
 // C major pentatonic celesta scale across 2 luminous octaves (always consonant)
@@ -98,6 +99,9 @@ class SoundEngine {
   private audioEl: HTMLAudioElement | null = null
   private mediaSource: MediaElementAudioSourceNode | null = null
   private objectUrl: string | null = null
+  private currentAudioSrc: string | null = null
+  private probePromise: Promise<string | null> | null = null
+  private playSeq = 0
 
   private isPlaying = false
   private sourceMode: MusicSourceMode = 'musicbox'
@@ -212,26 +216,38 @@ class SoundEngine {
     }
   }
 
+  preloadLocalTrack() {
+    void this.probeLocalTrack()
+  }
+
   private async probeLocalTrack(): Promise<string | null> {
     if (this.probedLocalTrack) return this.localTrackUrl
-    this.probedLocalTrack = true
+    if (this.probePromise) return this.probePromise
 
-    for (const url of LOCAL_TRACK_CANDIDATES) {
-      try {
-        const res = await fetch(url, { method: 'HEAD' })
-        if (!res.ok) continue
-        const ct = (res.headers.get('content-type') || '').toLowerCase()
-        // Vite dev server serves index.html (text/html) for missing assets in SPA mode
-        if (ct.includes('text/html') || ct.includes('javascript') || ct.includes('json')) {
-          continue
+    this.probePromise = (async () => {
+      let found: string | null = null
+      for (const url of LOCAL_TRACK_CANDIDATES) {
+        try {
+          const res = await fetch(url, { method: 'HEAD' })
+          if (!res.ok) continue
+          const ct = (res.headers.get('content-type') || '').toLowerCase()
+          // Vite dev server serves index.html (text/html) for missing assets in SPA mode
+          if (ct.includes('text/html') || ct.includes('javascript') || ct.includes('json')) {
+            continue
+          }
+          found = url
+          break
+        } catch {
+          // Ignore network/missing asset probe failure.
         }
-        this.localTrackUrl = url
-        return url
-      } catch {
-        // Ignore network/missing asset probe failure.
       }
-    }
-    return null
+      this.localTrackUrl = found
+      this.probedLocalTrack = true
+      this.probePromise = null
+      return found
+    })()
+
+    return this.probePromise
   }
 
   private attachAudioElement(src: string) {
@@ -251,18 +267,21 @@ class SoundEngine {
       this.mediaSource = source
     }
 
-    if (this.audioEl.src !== src) {
+    if (this.currentAudioSrc !== src) {
+      this.currentAudioSrc = src
       this.audioEl.src = src
     }
     return this.audioEl
   }
 
   async loadLocalFile(file: File): Promise<boolean> {
+    const seq = ++this.playSeq
     const ctx = this.ensureContext()
     if (!ctx) return false
     if (ctx.state === 'suspended') {
       await ctx.resume().catch(() => {})
     }
+    if (seq !== this.playSeq) return false
     this.unlocked = true
 
     this.stopSynthLoop()
@@ -296,47 +315,71 @@ class SoundEngine {
     const ctx = this.ensureContext()
     if (!ctx) return
     if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {})
+      ctx.resume().then(() => {
+        if (!this.unlocked) {
+          this.unlocked = true
+          this.emitChange()
+        }
+      }).catch(() => {})
+    } else {
+      this.unlocked = true
     }
-    this.unlocked = true
 
     if (this.isPlaying) {
       this.pauseMusic()
       return
     }
 
+    const seq = ++this.playSeq
+
     // 1. Resume user-dropped / picked track if present
     if (this.customTrackLoaded && this.audioEl) {
       try {
         await this.audioEl.play()
+        if (seq !== this.playSeq) {
+          this.audioEl.pause()
+          return
+        }
         this.sourceMode = 'track'
         this.isPlaying = true
         this.emitChange()
         return
       } catch {
+        if (seq !== this.playSeq) return
         // Fallback to music box below.
       }
     }
 
     // 2. Try standard public/audio/first-snow.* track (EXO The First Snow)
-    const localUrl = await this.probeLocalTrack()
+    const localUrl = this.probedLocalTrack ? this.localTrackUrl : await this.probeLocalTrack()
+    if (seq !== this.playSeq) return
     if (localUrl) {
       const el = this.attachAudioElement(localUrl)
       if (el) {
         try {
           await el.play()
+          if (seq !== this.playSeq) {
+            el.pause()
+            return
+          }
           this.sourceMode = 'track'
           this.trackName = 'EXO · 初雪 (첫 눈)'
           this.isPlaying = true
           this.emitChange()
           return
         } catch {
+          if (seq !== this.playSeq) return
           // Fall back gracefully to celesta music box.
         }
       }
     }
 
     // 3. Seamless procedural winter celesta music box fallback
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {})
+    }
+    if (seq !== this.playSeq) return
+    this.unlocked = true
     this.sourceMode = 'musicbox'
     this.trackName = '冬夜八音盒'
     this.startSynthLoop()
@@ -345,8 +388,9 @@ class SoundEngine {
   }
 
   pauseMusic() {
+    this.playSeq += 1
     this.stopSynthLoop()
-    if (this.audioEl && !this.audioEl.paused) {
+    if (this.audioEl) {
       this.audioEl.pause()
     }
     this.isPlaying = false
@@ -571,6 +615,7 @@ class SoundEngine {
       this.audioEl.pause()
       this.audioEl.src = ''
       this.audioEl = null
+      this.currentAudioSrc = null
     }
     if (this.mediaSource) {
       this.mediaSource.disconnect()

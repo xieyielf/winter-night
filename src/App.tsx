@@ -255,6 +255,7 @@ export default function App() {
   }, [decorateMode])
 
   useEffect(() => {
+    soundEngine.preloadLocalTrack()
     const unsub = soundEngine.subscribe((snap) => {
       setSoundSnap(snap)
       if (snap.isPlaying && !prevPlayingRef.current) {

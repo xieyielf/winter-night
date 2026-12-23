@@ -17,7 +17,7 @@ type SnowLayerProps = {
   reducedMotion: boolean
 }
 
-const FALL_RANGE = 13
+const FALL_RANGE = 22
 const FALL_FLOOR = -1.6
 
 /**
@@ -72,7 +72,7 @@ function SnowLayer({ count, seed, xHalfWidth, zRange, size, speed, opacity, text
       void main() {
         vec3 p = position;
         p.y = mod(p.y - uTime * aSpeed, ${FALL_RANGE.toFixed(1)}) + ${FALL_FLOOR.toFixed(1)};
-        p.x += sin(uTime * 0.35 + aSeed * 6.2831) * 0.45;
+        p.x += sin(uTime * 0.35 + aSeed * 6.2831) * 0.65;
         p.z += cos(uTime * 0.27 + aSeed * 4.1) * 0.25;
         vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
         gl_PointSize = clamp(aSize * uScale / max(2.2, -mvPosition.z), 1.5, 52.0);
@@ -134,12 +134,12 @@ export default function Snow({ reducedMotion }: { reducedMotion: boolean }) {
 
   return (
     <group>
-      {/* Near: subtle cinematic out-of-focus snow bokeh drifting gently past the lens. */}
-      <SnowLayer count={55} seed={0x51a7} xHalfWidth={9} zRange={[12, 18]} size={[0.28, 0.52]} speed={[0.45, 0.82]} opacity={0.44} texture={crystalTexture} reducedMotion={reducedMotion} />
-      {/* Middle: crisp delicate winter snow surrounding the fir tree. */}
-      <SnowLayer count={440} seed={0x51a8} xHalfWidth={15} zRange={[2, 12]} size={[0.16, 0.30]} speed={[0.38, 0.74]} opacity={0.68} texture={crystalTexture} reducedMotion={reducedMotion} />
-      {/* Far: fine atmospheric snow veil shimmering behind the canopy. */}
-      <SnowLayer count={1350} seed={0x51a9} xHalfWidth={24} zRange={[-12, 2]} size={[0.09, 0.20]} speed={[0.28, 0.56]} opacity={0.56} texture={crystalTexture} reducedMotion={reducedMotion} />
+      {/* Near: subtle cinematic out-of-focus snow bokeh drifting widely past the lens. */}
+      <SnowLayer count={190} seed={0x51a7} xHalfWidth={16} zRange={[11, 24]} size={[0.28, 0.52]} speed={[0.5, 0.92]} opacity={0.44} texture={crystalTexture} reducedMotion={reducedMotion} />
+      {/* Middle: dense winter snowfall sweeping across the full scene around the tree. */}
+      <SnowLayer count={1600} seed={0x51a8} xHalfWidth={26} zRange={[-4, 14]} size={[0.16, 0.30]} speed={[0.42, 0.82]} opacity={0.72} texture={crystalTexture} reducedMotion={reducedMotion} />
+      {/* Far: expansive fine snow curtain filling the aurora night sky behind the canopy. */}
+      <SnowLayer count={4200} seed={0x51a9} xHalfWidth={38} zRange={[-26, 4]} size={[0.09, 0.20]} speed={[0.32, 0.64]} opacity={0.62} texture={crystalTexture} reducedMotion={reducedMotion} />
     </group>
   )
 }

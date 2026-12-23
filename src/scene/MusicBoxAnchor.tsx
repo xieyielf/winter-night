@@ -27,7 +27,7 @@ export default function MusicBoxAnchor({
   const coreStarRef = useRef<THREE.Group>(null)
   const keyRef = useRef<THREE.Group>(null)
   const lightRef = useRef<THREE.PointLight>(null)
-  const clickTimerRef = useRef<number | null>(null)
+  const lastClickAtRef = useRef(0)
   const [hovered, setHovered] = useState(false)
   const hoverAmt = useRef(0)
   const interactiveRef = useRef(false)
@@ -163,7 +163,6 @@ export default function MusicBoxAnchor({
   }, [hovered])
 
   useEffect(() => () => {
-    if (clickTimerRef.current !== null) window.clearTimeout(clickTimerRef.current)
     baseGeo.dispose()
     rimGeo.dispose()
     domeGeo.dispose()
@@ -229,17 +228,16 @@ export default function MusicBoxAnchor({
     event.stopPropagation()
     interactionBus.notifyUserInteraction()
 
-    if (clickTimerRef.current !== null) {
-      window.clearTimeout(clickTimerRef.current)
-      clickTimerRef.current = null
+    const now = performance.now()
+    if (now - lastClickAtRef.current < 280) {
+      lastClickAtRef.current = 0
+      soundEngine.pauseMusic()
       onPickAudioFile()
       return
     }
 
-    clickTimerRef.current = window.setTimeout(() => {
-      clickTimerRef.current = null
-      soundEngine.toggleMusic().catch(() => {})
-    }, 230)
+    lastClickAtRef.current = now
+    soundEngine.toggleMusic().catch(() => {})
   }
 
   return (
