@@ -12,7 +12,7 @@ const BLESSING_LINES = [
 /**
  * Right-side floating 2D calligraphic blessing overlay matching docs/reference/tree.mp4:
  * - Single-line script "Merry Christmas" writes in smoothly from left to right.
- * - "TO: 孙晓悦" fades in directly beneath.
+ * - "TO: 小悦宝宝" fades in directly beneath.
  * - Five left-aligned Chinese blessing lines fade in softly top-to-bottom.
  * Pointer events are disabled so sky fireworks and OrbitControls remain unobstructed.
  */
@@ -41,11 +41,11 @@ export default function GreetingOverlay({ reducedMotion }: { reducedMotion: bool
     .join(' ')
 
   return (
-    <aside className={cls} aria-label="Merry Christmas, TO: 孙晓悦">
+    <aside className={cls} aria-label="Merry Christmas, TO: 小悦宝宝">
       <h1 className="greeting-overlay__title">Merry Christmas</h1>
       <p className="greeting-overlay__to">
         <span className="greeting-overlay__to-prefix">TO:</span>
-        <span className="greeting-overlay__to-name">孙晓悦</span>
+        <span className="greeting-overlay__to-name">小悦宝宝</span>
       </p>
       <div className="greeting-overlay__body">
         {BLESSING_LINES.map((line, idx) => (

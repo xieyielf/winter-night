@@ -42,7 +42,7 @@ import { STILL_TIME, TIMELINE, smooth, usePrefersReducedMotion } from './timelin
 import './App.css'
 
 const WISH_PRESETS = [
-  '愿孙晓悦岁岁常欢愉，圣诞快乐 ✨',
+  '愿小悦宝宝岁岁常欢愉，圣诞快乐 ✨',
   '初雪降临时，所有美好都如约而至 ❄️',
   '愿今夜的极光、烟花与星光都偏爱你 💛',
 ]
@@ -590,7 +590,7 @@ export default function App() {
               className="wish-modal__input"
               rows={2}
               maxLength={68}
-              placeholder="写下想对孙晓悦说的话，或此刻的新年愿望..."
+              placeholder="写下想对小悦宝宝说的话，或此刻的新年愿望..."
               value={wishDraft}
               onChange={(event) => setWishDraft(event.target.value)}
               autoFocus
@@ -643,7 +643,7 @@ export default function App() {
           className="painting-modal"
           role="dialog"
           aria-modal="true"
-          aria-label="To: 孙晓悦 · Merry Christmas"
+          aria-label="To: 小悦宝宝 · Merry Christmas"
           onClick={() => setInspectingPainting(false)}
         >
           <div className="painting-modal__card" onClick={(event) => event.stopPropagation()}>
@@ -662,7 +662,7 @@ export default function App() {
                 alt="Hand-painted Christmas tree keepsake"
               />
             </div>
-            <p className="painting-modal__caption">To: 孙晓悦 · Merry Christmas</p>
+            <p className="painting-modal__caption">To: 小悦宝宝 · Merry Christmas</p>
             <p className="painting-modal__hint">点击空白处或按 Esc 返回场景</p>
           </div>
         </div>
